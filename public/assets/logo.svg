@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 140" role="img" aria-labelledby="logo-title">
+  <title id="logo-title">Rendezvous Events — Crafting Moments with Love</title>
+  <g fill="none" stroke="#B18A4E" stroke-width="2">
+    <circle cx="52" cy="62" r="26"/>
+    <circle cx="74" cy="62" r="26" opacity=".55"/>
+  </g>
+  <path d="M63 22l4.6 7.6L63 37.2l-4.6-7.6z" fill="#B18A4E"/>
+  <text x="126" y="70" font-family="Georgia, 'Times New Roman', serif" font-size="40" letter-spacing="9" fill="#14110C">RENDEZVOUS</text>
+  <text x="129" y="104" font-family="Helvetica, Arial, sans-serif" font-size="15" letter-spacing="13" fill="#B18A4E">EVENTS</text>
+</svg>

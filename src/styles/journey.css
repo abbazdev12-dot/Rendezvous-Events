@@ -1,0 +1,271 @@
+/* ==========================================================================
+   The scroll journey
+   A fixed WebGL canvas behind the page, translucent sections above it, and the
+   motion that ties the two together. Nothing here is applied unless JS adds
+   `.cinematic` to <html>, so the plain stacked site is the real fallback.
+   ========================================================================== */
+
+.journey-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--burgundy-950);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.1s var(--ease);
+}
+
+.cinematic .journey-canvas { opacity: 1; }
+
+/* Section 03 has its own renderer; the journey canvas steps aside there. */
+.cinematic.journey-handover .journey-canvas { opacity: 0; }
+
+/* A lost WebGL context hands the screen back to the page until it is restored. */
+.journey-canvas.is-context-lost { opacity: 0; }
+
+.cinematic main {
+  position: relative;
+  z-index: 1;
+}
+
+.cinematic body { background: var(--burgundy-950); }
+
+/* --------------------------------------------------------------------- text */
+.cinematic .about,
+.cinematic .services {
+  background: linear-gradient(
+    180deg,
+    rgba(27, 4, 12, 0.94) 0%,
+    rgba(27, 4, 12, 0.62) 34%,
+    rgba(27, 4, 12, 0.72) 68%,
+    rgba(27, 4, 12, 0.96) 100%
+  );
+  color: var(--ivory);
+}
+
+.cinematic .contact {
+  background: linear-gradient(180deg, rgba(27, 4, 12, 0.66) 0%, rgba(20, 3, 9, 0.94) 100%);
+}
+
+.cinematic .about h2,
+.cinematic .section-head h2,
+.cinematic .services h2,
+.cinematic .why-item h3 {
+  color: var(--ivory);
+  text-shadow: 0 2px 40px rgba(0, 0, 0, 0.45);
+}
+
+.cinematic .about-copy p:not(.eyebrow),
+.cinematic .why-item p,
+.cinematic .section-head p:not(.eyebrow),
+.cinematic .section-note,
+.cinematic .about-media figcaption {
+  color: rgba(251, 246, 236, 0.72);
+}
+
+.cinematic .about-copy .signature { color: var(--ivory); }
+
+/* Cream surfaces inside the journey still need the light cut of the gold. */
+.cinematic .eyebrow,
+.cinematic .why-item .num,
+.cinematic .about-copy .signature span { color: var(--gold-soft); }
+
+/* The three-column blocks sit directly on the room, so they get their own
+   soft pool of shade. A radial fill fades out, so no hard rectangle shows. */
+.cinematic .why,
+.cinematic .stats {
+  border-color: rgba(251, 246, 236, 0.16);
+  background: radial-gradient(
+    115% 100% at 50% 50%,
+    rgba(27, 4, 12, 0.82) 0%,
+    rgba(27, 4, 12, 0.56) 62%,
+    rgba(27, 4, 12, 0) 100%
+  );
+}
+
+.cinematic .services-head .section-note {
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.7);
+}
+
+.cinematic .why-icon { color: var(--champagne-light); }
+
+.cinematic .stat-value { color: var(--champagne-light); }
+.cinematic .stat-label { color: rgba(251, 246, 236, 0.58); }
+
+/* A soft scrim behind the long copy, so the room behind never fights the text. */
+.cinematic .about-copy,
+.cinematic .contact-copy { position: relative; }
+
+.cinematic .about-copy::before,
+.cinematic .contact-copy::before {
+  content: "";
+  position: absolute;
+  /* Stays inside the gutters, so the scrim never adds horizontal overflow. */
+  inset: -2rem -0.75rem;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    120% 82% at 30% 45%,
+    rgba(27, 4, 12, 0.92) 0%,
+    rgba(27, 4, 12, 0.68) 54%,
+    rgba(27, 4, 12, 0) 100%
+  );
+}
+
+@media (min-width: 881px) {
+  .cinematic .about-copy::before,
+  .cinematic .contact-copy::before { inset: -2.5rem -2.5rem -2.5rem -2rem; }
+}
+
+.cinematic .about-copy > *,
+.cinematic .contact-copy > * {
+  position: relative;
+  z-index: 1;
+}
+
+.cinematic .about-media {
+  overflow: hidden;
+  background: var(--burgundy-950);
+}
+
+.cinematic .about-media img { will-change: transform; }
+
+/* Cards keep their ivory face so the service copy stays at full contrast —
+   including the heading, which would otherwise inherit the section's cream. */
+.cinematic .services .card {
+  color: var(--ink);
+  box-shadow: 0 30px 60px -34px rgba(0, 0, 0, 0.8);
+}
+
+/* ------------------------------------------------------------------- header */
+.cinematic .site-header.is-scrolled {
+  background: rgba(27, 4, 12, 0.86);
+  color: var(--ivory);
+  box-shadow: 0 1px 0 rgba(230, 208, 166, 0.16);
+}
+
+.cinematic .btn-ghost { color: var(--ivory); }
+
+/* The footer must paint above the fixed canvas, not behind it. */
+.cinematic .site-footer {
+  position: relative;
+  z-index: 1;
+}
+
+/* ------------------------------------------------------------ masked lines */
+.split-word {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  /* Room for descenders inside the mask. */
+  padding-bottom: 0.18em;
+  margin-bottom: -0.18em;
+}
+
+.split-inner {
+  display: inline-block;
+  will-change: transform;
+}
+
+/* Masked rest state, declared in CSS: the words are already hiding the moment
+   the split markup exists, so a headline can never flash unmasked and jump.
+   The reveal is a fromTo, so it overwrites this transform explicitly. */
+.cinematic .split-inner { transform: translateY(112%); }
+
+/* A split headline animates word by word; the block-level fade would double it. */
+.cinematic .reveal[data-split] {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+/* ------------------------------------------------------ services rail (pin) */
+.cinematic .services { padding: 0; }
+
+.cinematic .services-pin {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(4rem, 8vw, 6.5rem) 0;
+}
+
+.cinematic .services-rail { position: relative; }
+
+@media (min-width: 881px) {
+  /* The pinned frame only exists once JS has measured that the rail genuinely
+     fits one viewport (`.is-pinned`). Without it the section stays a normal,
+     scrollable grid, so a short window can never cut copy off. */
+  .cinematic .services-pin.is-pinned {
+    height: 100svh;
+    overflow: hidden;
+    justify-content: flex-start;
+    padding: clamp(4rem, 7vh, 5.5rem) 0 1.25rem;
+  }
+
+  .cinematic .services-pin.is-pinned h2 { font-size: clamp(1.85rem, 3vw, 2.5rem); }
+
+  .cinematic .services-pin.is-pinned .services-head { align-items: flex-end; }
+
+  .cinematic .services-pin.is-pinned .services-rail { overflow: visible; }
+
+  .cinematic .services-pin.is-pinned .cards {
+    display: flex;
+    flex-wrap: nowrap;
+    width: max-content;
+    gap: clamp(1.2rem, 1.8vw, 1.7rem);
+    margin-top: clamp(0.9rem, 2vh, 1.6rem);
+    padding-inline: max(1.75rem, calc((100vw - 1200px) / 2));
+  }
+
+  .cinematic .services-pin.is-pinned .card {
+    width: min(34rem, 78vw);
+    flex: none;
+  }
+
+  .cinematic .services-pin.is-pinned .card-media { aspect-ratio: 16 / 9; }
+
+  .cinematic .services-pin.is-pinned .card-body {
+    gap: 0.55rem;
+    padding: 1.15rem 1.35rem 1.3rem;
+  }
+
+  .cinematic .services-pin.is-pinned .card h3 { font-size: 1.35rem; }
+  .cinematic .services-pin.is-pinned .card p { font-size: 0.86rem; line-height: 1.55; }
+  .cinematic .services-pin.is-pinned .tags { padding-top: 0.7rem; }
+}
+
+/* ------------------------------------------------------------- light follow */
+.light-follow {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 45;
+  width: 560px;
+  height: 560px;
+  margin: -280px 0 0 -280px;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle,
+    rgba(230, 208, 166, 0.16) 0%,
+    rgba(230, 208, 166, 0.06) 40%,
+    rgba(230, 208, 166, 0) 68%
+  );
+  mix-blend-mode: screen;
+}
+
+@media not all and (hover: hover) and (pointer: fine) {
+  .light-follow { display: none; }
+}
+
+/* --------------------------------------------------------------- safety net */
+@media (prefers-reduced-motion: reduce) {
+  .journey-canvas { display: none; }
+  .light-follow { display: none; }
+  .split-inner { transform: none !important; }
+}

@@ -1,0 +1,218 @@
+/* ==========================================================================
+   Enquiry form — grouped sections, chips for radio/checkbox choices
+   ========================================================================== */
+
+.enquiry .sub {
+  max-width: 34rem;
+  line-height: 1.55;
+}
+
+/* ------------------------------------------------------------------ steps */
+.steps {
+  margin-top: 1.5rem;
+}
+
+.steps-track {
+  position: relative;
+  height: 2px;
+  background: rgba(42, 16, 23, 0.12);
+  overflow: hidden;
+}
+
+.steps-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--champagne-deep), var(--champagne));
+  transition: width 0.5s var(--ease);
+}
+
+.steps-list {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0.85rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-micro);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.steps-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  transition: color 0.3s var(--ease);
+}
+
+.steps-list .steps-num {
+  font-family: var(--serif);
+  font-size: 0.78rem;
+  color: rgba(42, 16, 23, 0.32);
+}
+
+.steps-list li.is-current { color: var(--ink); }
+.steps-list li.is-current .steps-num { color: var(--champagne-deep); }
+.steps-list li.is-done .steps-num { color: var(--champagne-deep); }
+
+.form-part {
+  margin-top: 1.4rem;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.form-part[hidden] {
+  display: none;
+}
+
+.form-nav {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 1.5rem;
+}
+
+.form-part .form-grid {
+  margin-top: 0;
+}
+
+.form-part-title {
+  margin: 0 0 1.05rem;
+  font-family: var(--serif);
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--burgundy-700);
+}
+
+/* ---------------------------------------------------------------- choices */
+.choice-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin: 1.15rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice-group legend {
+  padding: 0;
+  margin-bottom: 0.6rem;
+  font-size: var(--text-label);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-700);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.46rem 0.82rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: #fff;
+  font-size: var(--text-small);
+  line-height: 1.3;
+  color: var(--ink-700);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
+.choice:hover {
+  border-color: rgba(201, 164, 107, 0.6);
+}
+
+.choice input {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  border: 1px solid rgba(42, 16, 23, 0.3);
+  border-radius: 50%;
+  background: #fff;
+  cursor: pointer;
+  transition: background 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.choice input[type="checkbox"] {
+  border-radius: 3px;
+}
+
+.choice input:checked {
+  border-color: var(--champagne-deep);
+  background: var(--champagne);
+}
+
+.choice input[type="radio"]:checked::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: var(--burgundy-950);
+}
+
+.choice input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--burgundy-950);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.choice:has(input:checked) {
+  border-color: var(--champagne-deep);
+  background: rgba(201, 164, 107, 0.14);
+  color: var(--ink);
+}
+
+.choice input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* A plain field that follows a fieldset needs its own breathing room. */
+.form-part > .field {
+  margin-top: 1.15rem;
+}
+
+/* 16px is the threshold below which iOS Safari zooms the page on focus, so it
+   follows the pointer type rather than the viewport width. */
+@media (pointer: coarse) {
+  .field input,
+  .field select,
+  .field textarea {
+    font-size: 16px;
+  }
+
+  .field label {
+    font-size: 0.7rem;
+  }
+}
+
+@media (max-width: 600px) {
+  .choice {
+    padding: 0.44rem 0.72rem;
+    font-size: var(--text-small);
+  }
+
+  .steps-list { font-size: var(--text-micro); letter-spacing: 0.08em; }
+  .steps-list .steps-num { display: none; }
+  .form-nav .btn { min-height: 48px; }
+}
