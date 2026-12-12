@@ -1,0 +1,279 @@
+/* ==========================================================================
+   The scroll story
+   The photographic sequence is confined to its own pinned frame; page copy
+   always sits on an opaque, deliberate surface.
+   ========================================================================== */
+
+.scroll-journey {
+  position: relative;
+  height: 300svh;
+  background: var(--burgundy-950);
+}
+
+.scroll-journey-pin {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  min-height: 34rem;
+  overflow: hidden;
+  background: var(--burgundy-950);
+  isolation: isolate;
+}
+
+.scroll-journey-poster,
+.scroll-journey-poster picture,
+.scroll-journey-poster img,
+.scroll-journey-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.scroll-journey-poster img {
+  object-fit: cover;
+  filter: saturate(0.82) contrast(1.05) brightness(0.82);
+}
+
+.scroll-journey-canvas {
+  z-index: 1;
+  opacity: 0;
+  filter: saturate(0.82) contrast(1.05) brightness(0.82);
+  transition: opacity 0.8s var(--ease);
+}
+
+.scroll-journey-canvas.is-ready { opacity: 1; }
+.scroll-journey.is-static .scroll-journey-canvas { display: none; }
+.scroll-journey.is-static { height: 100svh; }
+.scroll-journey.is-static .scroll-journey-pin { position: relative; }
+
+.scroll-journey-poster::after,
+.scroll-journey-pin::before,
+.scroll-journey-pin::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+}
+
+.scroll-journey-poster::after {
+  background:
+    linear-gradient(180deg, rgba(27, 4, 12, 0.18), transparent 34%, rgba(27, 4, 12, 0.52)),
+    radial-gradient(90% 85% at 50% 45%, transparent 42%, rgba(27, 4, 12, 0.42));
+}
+
+.scroll-journey-pin::before {
+  z-index: 2;
+  background:
+    linear-gradient(180deg, rgba(27, 4, 12, 0.16), transparent 40%, rgba(27, 4, 12, 0.52)),
+    radial-gradient(90% 85% at 50% 45%, transparent 42%, rgba(27, 4, 12, 0.42));
+}
+
+.scroll-journey-pin::after {
+  z-index: 3;
+  opacity: 0.025;
+  background-image: var(--grain);
+  background-size: 140px 140px;
+  mix-blend-mode: soft-light;
+}
+
+
+.cinematic main {
+  position: relative;
+  z-index: 1;
+}
+
+.cinematic body { background: var(--burgundy-950); }
+
+/* --------------------------------------------------------------------- text */
+.cinematic .about,
+.cinematic .why,
+.cinematic .stats { background: var(--ivory); }
+
+.cinematic .services { background: var(--sand); }
+.cinematic .contact { background: var(--burgundy-950); }
+
+.cinematic .about,
+.cinematic .services,
+.cinematic .why,
+.cinematic .stats { color: var(--ink); }
+
+.cinematic .about h2,
+.cinematic .section-head h2,
+.cinematic .services h2,
+.cinematic .why-item h3 { color: var(--ink); }
+
+.cinematic .about-copy p:not(.eyebrow),
+.cinematic .why-item p,
+.cinematic .section-head p:not(.eyebrow),
+.cinematic .section-note,
+.cinematic .about-media figcaption { color: var(--muted); }
+
+.cinematic .about-copy .signature { color: var(--ink); }
+.cinematic .eyebrow,
+.cinematic .why-item .num,
+.cinematic .about-copy .signature span { color: var(--gold-ink); }
+.cinematic .why-icon { color: var(--burgundy-700); }
+.cinematic .stat-value { color: var(--burgundy); }
+.cinematic .stat-label { color: var(--muted); }
+
+/* A soft scrim behind the long copy, so the room behind never fights the text. */
+.cinematic .about-media {
+  overflow: hidden;
+  background: var(--sand);
+}
+
+.cinematic .about-media img { will-change: transform; }
+
+@media (min-width: 1001px) {
+  .cinematic .about-media {
+    position: sticky;
+    top: 12vh;
+  }
+}
+
+/* Cards keep their ivory face so the service copy stays at full contrast —
+   including the heading, which would otherwise inherit the section's cream. */
+.cinematic .services .card {
+  color: var(--ink);
+  box-shadow: 0 30px 60px -34px rgba(0, 0, 0, 0.8);
+}
+
+/* ------------------------------------------------------------------- header */
+.cinematic .site-header.is-scrolled {
+  background: rgba(27, 4, 12, 0.86);
+  color: var(--ivory);
+  box-shadow: 0 1px 0 rgba(230, 208, 166, 0.16);
+}
+
+.cinematic .btn-ghost { color: var(--ivory); }
+
+/* The footer must paint above the fixed canvas, not behind it. */
+.cinematic .site-footer {
+  position: relative;
+  z-index: 1;
+}
+
+/* ------------------------------------------------------------ masked lines */
+.split-word {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  /* Room for descenders inside the mask. */
+  padding-bottom: 0.18em;
+  margin-bottom: -0.18em;
+}
+
+.split-inner {
+  display: inline-block;
+  will-change: transform;
+}
+
+/* Masked rest state, declared in CSS: the words are already hiding the moment
+   the split markup exists, so a headline can never flash unmasked and jump.
+   The reveal is a fromTo, so it overwrites this transform explicitly. */
+.cinematic .split-inner { transform: translateY(112%); }
+
+/* A split headline animates word by word; the block-level fade would double it. */
+.cinematic .reveal[data-split] {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+/* ------------------------------------------------------ services rail (pin) */
+.cinematic .services { padding: 0; }
+
+.cinematic .services-pin {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(4rem, 8vw, 6.5rem) 0;
+}
+
+.cinematic .services-rail { position: relative; }
+
+@media (min-width: 881px) {
+  /* The pinned frame only exists once JS has measured that the rail genuinely
+     fits one viewport (`.is-pinned`). Without it the section stays a normal,
+     scrollable grid, so a short window can never cut copy off. */
+  .cinematic .services-pin.is-pinned {
+    height: 100svh;
+    overflow: hidden;
+    justify-content: flex-start;
+    padding: clamp(4rem, 7vh, 5.5rem) 0 1.25rem;
+  }
+
+  .cinematic .services-pin.is-pinned h2 { font-size: clamp(1.85rem, 3vw, 2.5rem); }
+
+  .cinematic .services-pin.is-pinned .services-head { align-items: flex-end; }
+
+  .cinematic .services-pin.is-pinned .services-rail { overflow: visible; }
+
+  .cinematic .services-pin.is-pinned .cards {
+    display: flex;
+    flex-wrap: nowrap;
+    width: max-content;
+    gap: clamp(1.2rem, 1.8vw, 1.7rem);
+    margin-top: clamp(0.9rem, 2vh, 1.6rem);
+    padding-inline: max(1.75rem, calc((100vw - 1200px) / 2));
+  }
+
+  .cinematic .services-pin.is-pinned .card {
+    width: min(34rem, 78vw);
+    flex: none;
+  }
+
+  .cinematic .services-pin.is-pinned .card-media { aspect-ratio: 16 / 9; }
+
+  .cinematic .services-pin.is-pinned .card-body {
+    gap: 0.55rem;
+    padding: 1.15rem 1.35rem 1.3rem;
+  }
+
+  .cinematic .services-pin.is-pinned .card h3 { font-size: 1.35rem; }
+  .cinematic .services-pin.is-pinned .card p { font-size: 0.86rem; line-height: 1.55; }
+  .cinematic .services-pin.is-pinned .tags { padding-top: 0.7rem; }
+}
+
+/* ------------------------------------------------------------- light follow */
+.light-follow {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: 560px;
+  height: 560px;
+  margin: -280px 0 0 -280px;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle,
+    rgba(230, 208, 166, 0.16) 0%,
+    rgba(230, 208, 166, 0.06) 40%,
+    rgba(230, 208, 166, 0) 68%
+  );
+  mix-blend-mode: screen;
+}
+
+@media not all and (hover: hover) and (pointer: fine) {
+  .light-follow { display: none; }
+}
+
+/* --------------------------------------------------------------- safety net */
+@media (prefers-reduced-motion: reduce) {
+  .light-follow { display: none; }
+  .split-inner { transform: none !important; }
+}
+
+@media (max-width: 880px) {
+  .scroll-journey { height: 230svh; }
+  .scroll-journey-pin { min-height: 28rem; }
+}
+
+@media (max-width: 600px) {
+  .scroll-journey { height: 190svh; }
+  .scroll-journey-pin { min-height: 24rem; }
+}
