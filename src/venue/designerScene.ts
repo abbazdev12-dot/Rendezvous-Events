@@ -16,6 +16,7 @@ import {
   MathUtils,
   Mesh,
   MeshBasicMaterial,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
   Object3D,
   PCFSoftShadowMap,
@@ -33,7 +34,8 @@ import {
 } from 'three';
 import gsap from 'gsap';
 import { EASE } from '../lib/motion';
-import { glowTexture, shaftTexture } from '../lib/procedural';
+import { gradientEnvironment, glowTexture, shaftTexture } from '../lib/procedural';
+import type { Quality } from '../lib/quality';
 import {
   HALL,
   InstancedPool,
@@ -91,9 +93,9 @@ const RADIUS_MAX = 44;
 
 export function createDesignerScene(
   canvas: HTMLCanvasElement,
-  options: { tier: 'B' | 'C'; state: DesignerState; reduced?: boolean },
+  options: { tier: Quality; state: DesignerState; reduced?: boolean },
 ): DesignerHandle {
-  const high = options.tier === 'C';
+  const high = options.tier === 'high';
   const textures: { dispose: () => void }[] = [];
   const tweenTargets: object[] = [];
   const creamMaterials: MeshStandardMaterial[] = [];
@@ -110,7 +112,8 @@ export function createDesignerScene(
     alpha: false,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, high ? 2 : 1.5));
+  const pixelRatioCap = options.tier === 'high' ? 1.75 : options.tier === 'medium' ? 1.25 : 1;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCap));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = LIGHTING[options.state.lighting].exposure;
@@ -119,8 +122,12 @@ export function createDesignerScene(
   renderer.shadowMap.enabled = high;
   renderer.shadowMap.type = PCFSoftShadowMap;
 
+  const environment = gradientEnvironment(renderer);
+  textures.push(environment);
+
   const scene = new Scene();
   scene.background = new Color(ROOM_BG);
+  scene.environment = environment.texture;
 
   fog = new FogExp2(MOODS[mood].fog, LIGHTING[options.state.lighting].fog);
   scene.fog = fog;
@@ -189,18 +196,24 @@ export function createDesignerScene(
     emissive: 0x100307,
     emissiveIntensity: 0.5,
   });
-  const drapeMaterial = new MeshStandardMaterial({
+  const drapeMaterial = new MeshPhysicalMaterial({
     color: MOODS[mood].drape,
     roughness: 0.96,
-    metalness: 0.02,
-    envMapIntensity: 0.08,
+    metalness: 0,
+    envMapIntensity: 0.16,
+    sheen: 0.45,
+    sheenRoughness: 0.92,
+    sheenColor: new Color(MOODS[mood].cream),
     side: DoubleSide,
   });
-  const linenMaterial = new MeshStandardMaterial({
+  const linenMaterial = new MeshPhysicalMaterial({
     color: MOODS[mood].cream,
     roughness: 0.9,
     metalness: 0,
-    envMapIntensity: 0.25,
+    envMapIntensity: 0.35,
+    sheen: 0.68,
+    sheenRoughness: 0.88,
+    sheenColor: new Color(0xffead1),
   });
   const floralMaterial = new MeshStandardMaterial({
     color: MOODS[mood].floral,
@@ -210,9 +223,9 @@ export function createDesignerScene(
   });
   const goldMaterial = new MeshStandardMaterial({
     color: MOODS[mood].accent,
-    metalness: 1,
-    roughness: 0.3,
-    envMapIntensity: 1.1,
+    metalness: 0.96,
+    roughness: 0.22,
+    envMapIntensity: 1.35,
   });
   const darkMetal = new MeshStandardMaterial({
     color: 0x2a181c,
@@ -821,27 +834,37 @@ export function createDesignerScene(
   let loopRunning = false;
   const clock = { last: performance.now() };
   const basePixelRatio = renderer.getPixelRatio();
+  let currentQuality = options.tier;
   let probeFrames = 0;
   let probeStart = 0;
-  let probed = false;
 
-  /** Drops resolution and shadows if the device cannot hold ~40 fps. */
+  /** Steps high → medium → low when a sustained sample falls below 40 fps. */
   function probeBudget(time: number) {
-    if (probed) return;
     if (probeStart === 0) probeStart = time;
     probeFrames += 1;
     const elapsed = time - probeStart;
     if (elapsed < 2500) return;
-    probed = true;
-    if ((probeFrames * 1000) / elapsed >= 40) return;
-    renderer.setPixelRatio(Math.min(basePixelRatio, 1));
+
+    const fps = (probeFrames * 1000) / elapsed;
+    probeStart = time;
+    probeFrames = 0;
+    if (fps >= 40 || currentQuality === 'low') return;
+
+    currentQuality = currentQuality === 'high' ? 'medium' : 'low';
+    renderer.setPixelRatio(
+      Math.min(basePixelRatio, currentQuality === 'medium' ? 1.25 : 1),
+    );
     renderer.shadowMap.enabled = false;
+    renderer.shadowMap.needsUpdate = true;
     scene.traverse((object) => {
       const material = (object as Mesh).material;
       if (Array.isArray(material)) material.forEach((entry) => (entry.needsUpdate = true));
       else if (material) material.needsUpdate = true;
     });
     resize();
+    if (import.meta.env.DEV) {
+      console.info(`[Rendezvous] Designer quality downgraded to ${currentQuality} (${Math.round(fps)} fps).`);
+    }
   }
 
   function frame(time: number) {

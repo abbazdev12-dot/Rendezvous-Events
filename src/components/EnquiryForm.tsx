@@ -7,13 +7,15 @@ import {
   saveDraft,
   track,
   validateEmail,
+  validateEventDate,
   validateName,
   validatePhone,
   type FieldErrors,
 } from '../lib/form';
+import { CONTACT } from '../content/contact';
 
-const WHATSAPP = '917356834138';
-const EMAIL = 'rendezvousbyoltera@gmail.com';
+const WHATSAPP = CONTACT.whatsapp;
+const EMAIL = CONTACT.email;
 const DRAFT_KEY = 'rendezvous:enquiry:draft';
 
 const EVENT_TYPES = [
@@ -54,8 +56,6 @@ const SERVICES = [
   'Other requirements',
 ];
 
-const STEPS = ['About you', 'The event', 'Fine print'];
-
 const FIELD_LABELS: Record<string, string> = {
   name: 'Full name',
   phone: 'Contact number',
@@ -70,16 +70,58 @@ function prettyDate(value: string) {
   return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
 }
 
+function toLocalDateInputValue(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function buildEnquiryMessage(form: HTMLFormElement, reference: string) {
+  const data = new FormData(form);
+  const get = (key: string) => {
+    const value = data.get(key);
+    return value && String(value).trim() ? String(value).trim() : '—';
+  };
+  const services = data.getAll('services').map(String);
+  const dateValue = get('eventDate');
+  const date = dateValue === '—' ? '' : prettyDate(dateValue);
+
+  return [
+    'New event enquiry — Rendezvous Events',
+    `Reference: ${reference}`,
+    '',
+    'Personal details',
+    `Name: ${get('name')}`,
+    `Phone: ${get('phone')}`,
+    `Email: ${get('email')}`,
+    '',
+    'Event details',
+    `Type of event: ${get('eventType')}`,
+    `Preferred date: ${date || 'To be confirmed'}`,
+    `Location / venue: ${get('location')}`,
+    `Expected guests: ${get('guests')}`,
+    '',
+    'Budget & requirements',
+    `Estimated budget: ${get('budget')}`,
+    ...(services.length
+      ? ['Services required:', ...services.map((service) => `• ${service}`)]
+      : ['Services required: —']),
+    '',
+    'Additional requirements:',
+    get('requirements'),
+  ].join('\n');
+}
+
 export default function EnquiryForm() {
-  const [step, setStep] = useState(0);
   const [status, setStatus] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [reference, setReference] = useState('');
   const [copied, setCopied] = useState(false);
-  const parts = useRef<(HTMLDivElement | null)[]>([]);
   const formRef = useRef<HTMLFormElement>(null);
   const honeypotRef = useRef<HTMLInputElement>(null);
   const startedAt = useRef(Date.now());
+  const copyResetTimer = useRef<number | null>(null);
 
   // A half-finished enquiry survives a reload, a call or a lost tab.
   useEffect(() => {
@@ -106,6 +148,14 @@ export default function EnquiryForm() {
     if (restored) setStatus('We kept what you had already written — carry on where you left off.');
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (copyResetTimer.current !== null) {
+        window.clearTimeout(copyResetTimer.current);
+      }
+    };
+  }, []);
+
   function fieldError(name: string, value: string) {
     switch (name) {
       case 'name':
@@ -114,6 +164,8 @@ export default function EnquiryForm() {
         return validatePhone(value);
       case 'email':
         return validateEmail(value);
+      case 'eventDate':
+        return validateEventDate(value);
       case 'eventType':
         return value.trim() ? '' : 'Please choose the type of event.';
       default:
@@ -121,16 +173,13 @@ export default function EnquiryForm() {
     }
   }
 
-  /** Validate only the fields of one step, returning the messages found. */
-  function validateStep(index: number) {
-    const part = parts.current[index];
+  function validateForm() {
     const found: FieldErrors = {};
-    if (!part) return found;
+    const form = formRef.current;
+    if (!form) return found;
 
-    part
-      .querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
-        'input, select, textarea',
-      )
+    form
+      .querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea')
       .forEach((field) => {
         if (!field.name || field.type === 'radio' || field.type === 'checkbox') return;
         const message = fieldError(field.name, field.value);
@@ -140,59 +189,25 @@ export default function EnquiryForm() {
     return found;
   }
 
+  function showValidationErrors(found: FieldErrors) {
+    setErrors(found);
+    const first = Object.keys(found)[0];
+    if (!first) return false;
+    setStatus(`${FIELD_LABELS[first] ?? 'A required field'} needs your attention.`);
+    requestAnimationFrame(() => focusField(first));
+    return true;
+  }
+
   function focusField(name: string) {
     const form = formRef.current;
     if (!form) return;
     form.querySelector<HTMLElement>(`[name="${name}"]`)?.focus();
   }
 
-  function goNext() {
-    const found = validateStep(step);
-    setErrors((previous) => ({ ...previous, ...found }));
-
-    const first = Object.keys(found)[0];
-    if (first) {
-      setStatus('A couple of details on this step still need a look.');
-      focusField(first);
-      return;
-    }
-
-    setStatus('');
-    setStep((value) => {
-      const next = Math.min(value + 1, STEPS.length - 1);
-      track('enquiry_step', { step: next + 1, label: STEPS[next] });
-      return next;
-    });
-  }
-
-  function goBack() {
-    setStatus('');
-    setStep((value) => Math.max(value - 1, 0));
-  }
-
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
-    if (step < STEPS.length - 1) {
-      goNext();
-      return;
-    }
-
     const form = event.currentTarget;
-    const found = { ...validateStep(0), ...validateStep(1) };
-
-    if (Object.keys(found).length > 0) {
-      setErrors(found);
-      const first = Object.keys(found)[0];
-      const firstStep = parts.current[0]?.querySelector(`[name="${first}"]`) ? 0 : 1;
-      setStep(firstStep);
-      setStatus(
-        `${FIELD_LABELS[first] ?? 'A required field'} on step ${firstStep + 1} needs your attention.`,
-      );
-      requestAnimationFrame(() => focusField(first));
-      return;
-    }
-
+    if (showValidationErrors(validateForm())) return;
     setErrors({});
 
     // Honeypot or an implausibly fast fill: accept the shape of the form, but
@@ -202,74 +217,55 @@ export default function EnquiryForm() {
       return;
     }
 
-    const data = new FormData(form);
-    const get = (key: string) => {
-      const value = data.get(key);
-      return value && String(value).trim() ? String(value).trim() : '—';
-    };
+    const nextReference = reference || createReference();
+    const message = buildEnquiryMessage(form, nextReference);
 
-    const services = data.getAll('services').map(String);
-    const dateValue = get('eventDate');
-    const date = dateValue === '—' ? '' : prettyDate(dateValue);
-    const nextReference = createReference();
-
-    const message = [
-      'New event enquiry — Rendezvous Events',
-      `Reference: ${nextReference}`,
-      '',
-      'Personal details',
-      `Name: ${get('name')}`,
-      `Phone: ${get('phone')}`,
-      `Email: ${get('email')}`,
-      '',
-      'Event details',
-      `Type of event: ${get('eventType')}`,
-      `Preferred date: ${date || 'To be confirmed'}`,
-      `Location / venue: ${get('location')}`,
-      `Expected guests: ${get('guests')}`,
-      '',
-      'Budget & requirements',
-      `Estimated budget: ${get('budget')}`,
-      ...(services.length
-        ? ['Services required:', ...services.map((service) => `• ${service}`)]
-        : ['Services required: —']),
-      '',
-      'Additional requirements:',
-      get('requirements'),
-    ].join('\n');
-
-    const opened = window.open(
+    window.open(
       `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(message)}`,
       '_blank',
-      'noopener',
+      'noopener,noreferrer',
     );
 
     setReference(nextReference);
     setCopied(false);
     clearDraft(DRAFT_KEY);
+    const data = new FormData(form);
     track('enquiry_submit', {
       reference: nextReference,
-      eventType: get('eventType'),
-      guests: get('guests'),
-      budget: get('budget'),
-      services: services.length,
-      whatsappOpened: Boolean(opened),
+      eventType: String(data.get('eventType') ?? ''),
+      guests: String(data.get('guests') ?? ''),
+      budget: String(data.get('budget') ?? ''),
+      services: data.getAll('services').length,
+      whatsappRequested: true,
     });
 
     setStatus(
-      opened
-        ? 'Opening WhatsApp with your enquiry. Please press send there to reach us.'
-        : `WhatsApp could not open in this browser. Please email ${EMAIL} with reference ${nextReference} and we will reply right away.`,
+      `WhatsApp launch requested. Please press send there to reach us. Reference: ${nextReference}`,
     );
   }
 
-  async function copyReference() {
+  async function copyEnquiryDetails() {
+    const form = formRef.current;
+    if (!form || showValidationErrors(validateForm())) return;
+
+    const nextReference = reference || createReference();
     try {
-      await navigator.clipboard.writeText(reference);
+      await navigator.clipboard.writeText(buildEnquiryMessage(form, nextReference));
+      setReference(nextReference);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 2400);
-    } catch {
+      setStatus('Enquiry details copied. They have not been sent to Rendezvous.');
+      track('enquiry_copy', { reference: nextReference });
+      if (copyResetTimer.current !== null) {
+        window.clearTimeout(copyResetTimer.current);
+      }
+      copyResetTimer.current = window.setTimeout(() => {
+        setCopied(false);
+        copyResetTimer.current = null;
+      }, 2400);
+    } catch (error) {
       setCopied(false);
+      setStatus('Could not copy the enquiry. Please use the WhatsApp button or email us instead.');
+      if (import.meta.env.DEV) console.error('[Rendezvous] Enquiry copy failed.', error);
     }
   }
 
@@ -277,41 +273,13 @@ export default function EnquiryForm() {
     if (formRef.current) saveDraft(DRAFT_KEY, formRef.current);
   }
 
-  const progress = ((step + 1) / STEPS.length) * 100;
-
   return (
     <div className="enquiry reveal">
       <div className="enquiry-head">
         <h3>Let’s plan your event</h3>
         <p className="sub">
-          Three short steps — weddings, engagements, birthdays, house functions and corporate
-          experiences across Kerala.
+          Weddings, engagements, birthdays, house functions and corporate experiences across Kerala.
         </p>
-      </div>
-
-      <div className="steps">
-        <div
-          className="steps-track"
-          role="progressbar"
-          aria-valuemin={1}
-          aria-valuemax={STEPS.length}
-          aria-valuenow={step + 1}
-          aria-label={`Step ${step + 1} of ${STEPS.length}`}
-        >
-          <span className="steps-fill" style={{ width: `${progress}%` }} />
-        </div>
-        <ol className="steps-list">
-          {STEPS.map((label, index) => (
-            <li
-              key={label}
-              className={index === step ? 'is-current' : index < step ? 'is-done' : ''}
-              aria-current={index === step ? 'step' : undefined}
-            >
-              <span className="steps-num">{String(index + 1).padStart(2, '0')}</span>
-              {label}
-            </li>
-          ))}
-        </ol>
       </div>
 
       <form
@@ -336,13 +304,7 @@ export default function EnquiryForm() {
           />
         </div>
 
-        <div
-          className="form-part"
-          hidden={step !== 0}
-          ref={(node) => {
-            parts.current[0] = node;
-          }}
-        >
+        <div className="form-part">
           <h4 className="form-part-title">01 · Personal information</h4>
           <div className="form-grid">
             <div className={errors.name ? 'field has-error' : 'field'}>
@@ -406,13 +368,7 @@ export default function EnquiryForm() {
           </div>
         </div>
 
-        <div
-          className="form-part"
-          hidden={step !== 1}
-          ref={(node) => {
-            parts.current[1] = node;
-          }}
-        >
+        <div className="form-part">
           <h4 className="form-part-title">02 · The event</h4>
           <div className="form-grid">
             <div className={errors.eventType ? 'field has-error' : 'field'}>
@@ -440,7 +396,7 @@ export default function EnquiryForm() {
             </div>
             <div className="field">
               <label htmlFor="eventDate">Preferred event date</label>
-              <input type="date" id="eventDate" name="eventDate" />
+              <input type="date" id="eventDate" name="eventDate" min={toLocalDateInputValue()} />
             </div>
             <div className="field full">
               <label htmlFor="location">Event location / venue</label>
@@ -461,13 +417,7 @@ export default function EnquiryForm() {
           </fieldset>
         </div>
 
-        <div
-          className="form-part"
-          hidden={step !== 2}
-          ref={(node) => {
-            parts.current[2] = node;
-          }}
-        >
+        <div className="form-part">
           <h4 className="form-part-title">03 · Budget &amp; requirements</h4>
 
           <fieldset className="choice-group">
@@ -505,23 +455,16 @@ export default function EnquiryForm() {
           </div>
         </div>
 
-        <div className="form-nav">
-          {step > 0 && (
-            <button className="btn btn-outline" type="button" onClick={goBack}>
-              Back
-            </button>
-          )}
-          {step < STEPS.length - 1 ? (
-            <button className="btn btn-gold" type="button" onClick={goNext}>
-              Continue
-            </button>
-          ) : (
-            <button className="btn btn-gold" type="submit">
-              Send enquiry via WhatsApp
-            </button>
-          )}
+        <div className="form-actions">
+          <button className="btn btn-gold" type="submit">
+            Send enquiry via WhatsApp
+          </button>
+          <button className="btn btn-outline" type="button" onClick={copyEnquiryDetails}>
+            {copied ? 'Copied enquiry details' : 'Copy enquiry details'}
+          </button>
         </div>
 
+        <p className="form-copy-note">Copying details does not send your enquiry.</p>
         <p className="form-note">
           Prefer email? Write to <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.
         </p>
@@ -530,9 +473,6 @@ export default function EnquiryForm() {
             <span>
               Reference <strong>{reference}</strong>
             </span>
-            <button type="button" className="form-reference-copy" onClick={copyReference}>
-              {copied ? 'Copied' : 'Copy'}
-            </button>
           </div>
         )}
         <p className="form-status" role="status" aria-live="polite">

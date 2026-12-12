@@ -11,6 +11,8 @@ type ConnectionLike = {
   effectiveType?: string;
 };
 
+let webgl2Available: boolean | null = null;
+
 export function prefersReducedMotion(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -25,41 +27,50 @@ function prefersReducedData(): boolean {
   );
 }
 
-function hasWebGL2(): boolean {
+export function prefersDataSaver(): boolean {
+  if (typeof window === 'undefined') return false;
+  const connection = (navigator as Navigator & { connection?: ConnectionLike }).connection;
+  return (
+    prefersReducedData() ||
+    Boolean(connection?.saveData) ||
+    Boolean(connection?.effectiveType && ['slow-2g', '2g', '3g'].includes(connection.effectiveType))
+  );
+}
+
+export function hasWebGL2(): boolean {
+  if (webgl2Available !== null) return webgl2Available;
   try {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('webgl2');
-    if (!context) return false;
+    if (!context) {
+      webgl2Available = false;
+      return webgl2Available;
+    }
     context.getExtension('WEBGL_lose_context')?.loseContext();
-    return true;
+    webgl2Available = true;
+    return webgl2Available;
   } catch {
-    return false;
+    webgl2Available = false;
+    return webgl2Available;
   }
 }
 
 export function detectTier(): Tier {
-  if (typeof window === 'undefined') return 'A';
+  if (typeof window === 'undefined' || !hasWebGL2()) return 'A';
 
   const narrow = window.matchMedia('(max-width: 880px)').matches;
   const coarse = window.matchMedia('(pointer: coarse)').matches;
   const connection = (navigator as Navigator & { connection?: ConnectionLike }).connection;
-
-  if (prefersReducedData()) return 'A';
-  if (connection?.saveData) return 'A';
-  if (connection?.effectiveType && ['slow-2g', '2g', '3g'].includes(connection.effectiveType)) {
-    return 'A';
-  }
-
   const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
-  if (typeof memory === 'number' && memory <= 4) return 'A';
-
   const cores = navigator.hardwareConcurrency;
-  if (typeof cores === 'number' && cores > 0 && cores <= 4) return 'A';
+  const constrained =
+    (typeof memory === 'number' && memory <= 4) ||
+    (typeof cores === 'number' && cores > 0 && cores <= 4) ||
+    narrow ||
+    coarse ||
+    Boolean(connection?.effectiveType && ['slow-2g', '2g', '3g'].includes(connection.effectiveType));
 
-  if (!hasWebGL2()) return 'A';
-
-  if (narrow && coarse) return 'A';
-  if (narrow || window.innerWidth < 1200) return 'B';
+  if (constrained || window.innerWidth < 1200) return 'B';
 
   return 'C';
 }

@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { DUR, EASE } from '../lib/motion';
 import { getLenis, onSmoothScroll } from './useSmoothScroll';
+import { prefersReducedMotion } from '../intro/gating';
 
 type Split = { element: HTMLElement; original: string };
 
@@ -36,8 +37,8 @@ function splitWords(element: HTMLElement): HTMLElement[] {
  * The cinematic layer.
  *
  * Scroll drives motion only: copy, palette and fonts are untouched. Everything
- * here is created once, and the whole layer is skipped when the journey is off
- * (no WebGL, save-data, reduced motion), which leaves the plain stacked site.
+ * here is created once; reduced-motion users keep the same opaque page surfaces
+ * without scroll-linked animation.
  *
  * This is a layout effect, not a passive one: the split headings are created
  * before the browser paints the committed DOM, so a headline can never appear
@@ -49,6 +50,9 @@ export function useCinematicScroll(enabled: boolean) {
 
     const root = document.documentElement;
     root.classList.add('cinematic');
+    if (prefersReducedMotion()) {
+      return () => root.classList.remove('cinematic');
+    }
 
     gsap.registerPlugin(ScrollTrigger);
 
@@ -124,6 +128,28 @@ export function useCinematicScroll(enabled: boolean) {
         ),
       );
     });
+
+    /* ----------------------------------------------- story image mask reveal */
+    const storyImage = document.querySelector<HTMLElement>('.about-media img');
+    const storyFigure = document.querySelector<HTMLElement>('.about-media');
+    if (storyImage && storyFigure) {
+      keep(
+        gsap.fromTo(
+          storyImage,
+          { clipPath: 'inset(0 100% 0 0)' },
+          {
+            clipPath: 'inset(0 0% 0 0)',
+            ease: EASE.none,
+            scrollTrigger: {
+              trigger: storyFigure,
+              start: 'top 76%',
+              end: 'top 24%',
+              scrub: 0.8,
+            },
+          },
+        ),
+      );
+    }
 
     /* -------------------------------------------------------- hero hand-off */
     const heroMedia = document.querySelector<HTMLElement>('.hero-media');
@@ -248,6 +274,7 @@ export function useCinematicScroll(enabled: boolean) {
     const stopScroll = onSmoothScroll(({ velocity }) => {
       const skew = gsap.utils.clamp(-2.2, 2.2, velocity * 0.045);
       setters.forEach((set) => set(skew));
+      ScrollTrigger.update();
     });
 
     /* ---------------------------------------------------------- late refresh */
@@ -264,9 +291,22 @@ export function useCinematicScroll(enabled: boolean) {
       buildPin();
       refresh();
     };
-    document.fonts?.ready.then(afterAssets).catch(() => {});
+    document.fonts?.ready.then(afterAssets).catch((error: unknown) => {
+      if (import.meta.env.DEV) console.error('[Rendezvous] Font-ready refresh failed.', error);
+    });
     if (document.readyState === 'complete') requestAnimationFrame(afterAssets);
     window.addEventListener('load', afterAssets, { once: true });
+    const images = Array.from(document.images).filter((image) => !image.complete);
+    const onImageError = (event: Event) => {
+      const image = event.currentTarget;
+      if (image instanceof HTMLImageElement && import.meta.env.DEV) {
+        console.error(`[Rendezvous] Image failed to load: ${image.currentSrc || image.src}`);
+      }
+    };
+    images.forEach((image) => {
+      image.addEventListener('load', afterAssets, { once: true });
+      image.addEventListener('error', onImageError, { once: true });
+    });
 
     // A breakpoint crossing is not a debounced resize: react to it immediately,
     // so the pinned frame and its spacer never linger on a phone-sized window.
@@ -299,6 +339,10 @@ export function useCinematicScroll(enabled: boolean) {
       window.clearTimeout(resizeTimer);
       stopScroll();
       window.removeEventListener('load', afterAssets);
+      images.forEach((image) => {
+        image.removeEventListener('load', afterAssets);
+        image.removeEventListener('error', onImageError);
+      });
       wide.removeEventListener('change', onBreakpoint);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onResize);
@@ -316,7 +360,6 @@ export function useCinematicScroll(enabled: boolean) {
 /** Removes the cinematic class, the split markup and any leftover transforms. */
 function cleanupRoot(root: HTMLElement, splits: Split[]) {
   root.classList.remove('cinematic');
-  root.classList.remove('journey-handover');
   splits.forEach(({ element, original }) => {
     element.textContent = original;
     delete element.dataset.splitReady;

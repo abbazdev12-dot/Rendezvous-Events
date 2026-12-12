@@ -10,17 +10,19 @@ import {
 } from '../content/designer';
 import type { DesignerHandle } from '../venue/designerScene';
 import { detectTier, prefersReducedMotion } from '../intro/gating';
+import { readQualitySignals, resolveQuality } from '../lib/quality';
 import {
   createReference,
   looksAutomated,
   track,
+  validateEventDate,
   validateName,
   validatePhone,
 } from '../lib/form';
 import { lockScroll } from '../hooks/useSmoothScroll';
 import './designer.css';
 
-type Mode = 'loading' | 'live' | 'fallback';
+type Mode = 'loading' | 'live' | 'fallback' | 'error';
 
 type Summary = {
   image: string | null;
@@ -35,6 +37,13 @@ function formatDate(value: string) {
   const date = new Date(`${value}T12:00:00`);
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+}
+
+function toLocalDateInputValue(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 function buildMessage(
@@ -71,6 +80,7 @@ function buildMessage(
 
 export default function EventDesigner() {
   const tier = useRef(detectTier()).current;
+  const quality = useRef(resolveQuality(readQualitySignals())).current;
   const reduced = useRef(prefersReducedMotion()).current;
 
   const [state, setState] = useState<DesignerState>(DEFAULT_DESIGN);
@@ -129,7 +139,7 @@ export default function EventDesigner() {
         if (cancelled || !canvasRef.current) return;
         try {
           handle = createDesignerScene(canvasRef.current, {
-            tier: tier === 'C' ? 'C' : 'B',
+            tier: quality,
             state: stateRef.current,
             reduced,
           });
@@ -140,12 +150,18 @@ export default function EventDesigner() {
               if (!cancelled) setMode('live');
             });
           });
-        } catch {
-          if (!cancelled) setMode('fallback');
+        } catch (error) {
+          if (import.meta.env.DEV) {
+            console.error('[Rendezvous] Designer WebGL initialization failed.', error);
+          }
+          if (!cancelled) setMode('error');
         }
       })
-      .catch(() => {
-        if (!cancelled) setMode('fallback');
+      .catch((error: unknown) => {
+        if (import.meta.env.DEV) {
+          console.error('[Rendezvous] Designer scene could not be loaded.', error);
+        }
+        if (!cancelled) setMode('error');
       });
 
     return () => {
@@ -154,7 +170,7 @@ export default function EventDesigner() {
       handle?.dispose();
       handleRef.current = null;
     };
-  }, [armed, tier, reduced]);
+  }, [armed, quality, tier, reduced]);
 
   useEffect(() => {
     handleRef.current?.update(state);
@@ -166,18 +182,45 @@ export default function EventDesigner() {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setFormOpen(false);
     };
+    const trapFocus = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      const dialog = document.querySelector<HTMLElement>('.designer-form');
+      if (!dialog) return;
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href]',
+        ),
+      );
+      if (focusable.length === 0) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
     const previous = document.body.style.overflow;
+    const previouslyFocused = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
 
     document.body.style.overflow = 'hidden';
     lockScroll(true);
     window.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', trapFocus);
     const focusFrame = requestAnimationFrame(() => firstFieldRef.current?.focus());
 
     return () => {
       window.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', trapFocus);
       cancelAnimationFrame(focusFrame);
       document.body.style.overflow = previous;
       lockScroll(false);
+      previouslyFocused?.focus();
     };
   }, [formOpen]);
 
@@ -195,11 +238,12 @@ export default function EventDesigner() {
 
     const nameError = validateName(details.name);
     const phoneError = validatePhone(details.phone);
+    const dateError = validateEventDate(details.date);
 
-    if (nameError || phoneError) {
+    if (nameError || phoneError || dateError) {
       setErrors({ name: nameError || undefined, phone: phoneError || undefined });
-      setStatus(DESIGNER.form.missing);
-      const firstInvalid = nameError ? 'name' : 'phone';
+      setStatus(dateError || DESIGNER.form.missing);
+      const firstInvalid = nameError ? 'name' : phoneError ? 'phone' : 'date';
       requestAnimationFrame(() => {
         form.querySelector<HTMLInputElement>(`[name="${firstInvalid}"]`)?.focus();
       });
@@ -256,7 +300,7 @@ export default function EventDesigner() {
       <div className="designer-body">
         <div className="designer-stage-wrap">
           <div className="designer-stage" ref={stageRef}>
-            {mode !== 'fallback' && (
+            {mode !== 'fallback' && mode !== 'error' && (
               <canvas
                 className={mode === 'live' ? 'designer-canvas is-live' : 'designer-canvas'}
                 ref={canvasRef}
@@ -277,6 +321,15 @@ export default function EventDesigner() {
               <div className="designer-fallback">
                 <h3>{DESIGNER.copy.fallbackTitle}</h3>
                 <p>{DESIGNER.copy.fallbackBody}</p>
+                <a className="btn btn-gold" href="#contact">
+                  {DESIGNER.copy.fallbackCta}
+                </a>
+              </div>
+            )}
+
+            {mode === 'error' && (
+              <div className="designer-fallback designer-error" role="alert">
+                <h3>3D preview could not be initialized.</h3>
                 <a className="btn btn-gold" href="#contact">
                   {DESIGNER.copy.fallbackCta}
                 </a>
@@ -507,7 +560,7 @@ export default function EventDesigner() {
               </label>
               <label>
                 <span>{DESIGNER.form.date}</span>
-                <input name="date" type="date" />
+                <input name="date" type="date" min={toLocalDateInputValue()} />
               </label>
               <label>
                 <span>{DESIGNER.form.location}</span>

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import SiteHeader from './components/SiteHeader';
-import VenueJourney from './components/VenueJourney';
 import LightCursor from './components/LightCursor';
 import Hero from './components/Hero';
+import ScrollJourney from './components/ScrollJourney';
 import About from './components/About';
 import Services from './components/Services';
 import EventDesigner from './components/EventDesigner';
@@ -53,13 +53,13 @@ export default function App() {
 
   return (
     <>
-      <VenueJourney />
       <a className="skip" href="#main">
         Skip to content
       </a>
       <SiteHeader />
       <main id="main">
         <Hero ready={mode === 'none'} />
+        <ScrollJourney />
         <About />
         <Services />
         <EventDesigner />

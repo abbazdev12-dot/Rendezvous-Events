@@ -4,15 +4,16 @@ import {
   CylinderGeometry,
   DynamicDrawUsage,
   ExtrudeGeometry,
-  IcosahedronGeometry,
   InstancedMesh,
   MathUtils,
   Material,
   Object3D,
   Path,
   PlaneGeometry,
+  SphereGeometry,
   Shape,
 } from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { LayoutId, LightingId, MoodId } from '../content/designer';
 
 /**
@@ -292,7 +293,7 @@ export function archGeometry(width: number, height: number, opening: number, spr
 
 /** A hanging cloth panel: a plane with folds pressed into it. */
 export function drapeGeometry(width: number, height: number, folds = 6) {
-  const geometry = new PlaneGeometry(width, height, folds * 8, 6);
+  const geometry = new PlaneGeometry(width, height, folds * 12, 18);
   const position = geometry.attributes.position;
 
   for (let i = 0; i < position.count; i += 1) {
@@ -300,9 +301,10 @@ export function drapeGeometry(width: number, height: number, folds = 6) {
     const y = position.getY(i);
     const u = (x + width / 2) / width;
     const v = (y + height / 2) / height;
-    const fold = Math.sin(u * Math.PI * folds) * 0.19;
-    const gather = 0.55 + 0.45 * v;
-    const sway = Math.sin(v * Math.PI) * 0.08;
+    const phase = u * Math.PI * folds;
+    const fold = Math.sin(phase) * 0.14 + Math.sin(phase * 2) * 0.035;
+    const gather = 0.5 + 0.5 * v;
+    const sway = Math.sin(v * Math.PI) * 0.06;
     position.setZ(i, fold * gather + sway);
   }
 
@@ -372,12 +374,23 @@ export function seatingFor(layout: LayoutId, guests: number) {
   return { chairs, tables };
 }
 
-/** Chair as three instanced parts: seat, back and base. */
+/** Upholstered seat and back, with slender metal legs. */
 export function chairParts(linen: Material, base: Material): Part[] {
   return [
-    { geometry: new BoxGeometry(0.46, 0.08, 0.5).translate(0, 0.45, 0), material: linen },
-    { geometry: new BoxGeometry(0.46, 0.54, 0.08).translate(0, 0.78, -0.24), material: linen },
-    { geometry: new BoxGeometry(0.4, 0.42, 0.42).translate(0, 0.21, 0), material: base },
+    {
+      geometry: new RoundedBoxGeometry(0.5, 0.12, 0.52, 3, 0.055).translate(0, 0.47, 0),
+      material: linen,
+    },
+    {
+      geometry: new RoundedBoxGeometry(0.49, 0.62, 0.11, 3, 0.05).translate(0, 0.82, -0.23),
+      material: linen,
+    },
+    ...[-1, 1].flatMap((x) =>
+      [-1, 1].map((z) => ({
+        geometry: new CylinderGeometry(0.018, 0.022, 0.44, 8).translate(x * 0.18, 0.22, z * 0.2),
+        material: base,
+      })),
+    ),
   ];
 }
 
@@ -385,17 +398,23 @@ export function chairParts(linen: Material, base: Material): Part[] {
 export function tableParts(layout: LayoutId, linen: Material, floral: Material): Part[] {
   if (layout === 'banquet') {
     return [
-      { geometry: new BoxGeometry(9.2, 0.1, 1.7).translate(0, 0.76, 0), material: linen },
-      { geometry: new BoxGeometry(9, 0.7, 1.55).translate(0, 0.4, 0), material: linen },
-      { geometry: new IcosahedronGeometry(0.24, 0).translate(-3, 1.02, 0), material: floral },
-      { geometry: new IcosahedronGeometry(0.3, 0).translate(0, 1.06, 0), material: floral },
-      { geometry: new IcosahedronGeometry(0.24, 0).translate(3, 1.02, 0), material: floral },
+      {
+        geometry: new RoundedBoxGeometry(9.2, 0.12, 1.7, 4, 0.055).translate(0, 0.76, 0),
+        material: linen,
+      },
+      {
+        geometry: new RoundedBoxGeometry(8.9, 0.62, 1.48, 4, 0.08).translate(0, 0.4, 0),
+        material: linen,
+      },
+      { geometry: new SphereGeometry(0.24, 10, 8).translate(-3, 1.02, 0), material: floral },
+      { geometry: new SphereGeometry(0.3, 10, 8).translate(0, 1.06, 0), material: floral },
+      { geometry: new SphereGeometry(0.24, 10, 8).translate(3, 1.02, 0), material: floral },
     ];
   }
 
   return [
     { geometry: new CylinderGeometry(1.1, 1.1, 0.08, 24).translate(0, 0.76, 0), material: linen },
     { geometry: new CylinderGeometry(0.96, 0.88, 0.72, 24).translate(0, 0.4, 0), material: linen },
-    { geometry: new IcosahedronGeometry(0.26, 0).translate(0, 1.02, 0), material: floral },
+    { geometry: new SphereGeometry(0.26, 10, 8).translate(0, 1.02, 0), material: floral },
   ];
 }

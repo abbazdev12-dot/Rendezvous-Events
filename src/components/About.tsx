@@ -1,4 +1,6 @@
 import Stats from './Stats';
+import EditorialImage from './EditorialImage';
+import { IMAGES } from '../content/images';
 
 const REASONS = [
   {
@@ -48,26 +50,7 @@ export default function About() {
       <div className="wrap">
         <div className="about-grid">
           <figure className="about-media reveal" data-parallax>
-            <picture>
-              <source
-                type="image/avif"
-                srcSet="/assets/img/about-440.avif 440w, /assets/img/about-660.avif 660w, /assets/img/about-880.avif 880w"
-                sizes="(min-width: 1001px) 500px, (min-width: 601px) 460px, 92vw"
-              />
-              <source
-                type="image/webp"
-                srcSet="/assets/img/about-440.webp 440w, /assets/img/about-660.webp 660w, /assets/img/about-880.webp 880w"
-                sizes="(min-width: 1001px) 500px, (min-width: 601px) 460px, 92vw"
-              />
-              <img
-                src="/assets/img/about.jpg"
-                alt="Place cards and gold cutlery being arranged on an elegantly set banquet table"
-                width={880}
-                height={1184}
-                loading="lazy"
-                decoding="async"
-              />
-            </picture>
+            <EditorialImage asset={IMAGES.about} />
             <figcaption>The details that make it feel effortless</figcaption>
           </figure>
 

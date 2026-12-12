@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { DUR, EASE } from '../lib/motion';
 import { prefersReducedMotion } from '../intro/gating';
+import EditorialImage from './EditorialImage';
+import { IMAGES } from '../content/images';
 
 /**
  * Hero — Ken Burns backdrop plus a line-by-line headline reveal.
@@ -63,27 +65,12 @@ export default function Hero({ ready }: { ready: boolean }) {
   return (
     <section className="hero" id="top" ref={root}>
       <div className="hero-media" ref={media}>
-        <picture>
-          <source
-            type="image/avif"
-            srcSet="/assets/img/hero-720.avif 720w, /assets/img/hero-1100.avif 1100w, /assets/img/hero-1392.avif 1392w"
-            sizes="100vw"
-          />
-          <source
-            type="image/webp"
-            srcSet="/assets/img/hero-720.webp 720w, /assets/img/hero-1100.webp 1100w, /assets/img/hero-1392.webp 1392w"
-            sizes="100vw"
-          />
-          <img
-            className="hero-shot"
-            src="/assets/img/hero.jpg"
-            alt="A candlelit banquet table dressed in ivory linen, burgundy florals and champagne gold"
-            width={1392}
-            height={752}
-            fetchPriority="high"
-            decoding="async"
-          />
-        </picture>
+        <EditorialImage
+          asset={IMAGES.hero}
+          className="hero-picture"
+          loading="eager"
+          fetchPriority="high"
+        />
       </div>
 
       <div className="wrap hero-inner">

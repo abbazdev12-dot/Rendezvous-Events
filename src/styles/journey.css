@@ -1,30 +1,82 @@
 /* ==========================================================================
-   The scroll journey
-   A fixed WebGL canvas behind the page, translucent sections above it, and the
-   motion that ties the two together. Nothing here is applied unless JS adds
-   `.cinematic` to <html>, so the plain stacked site is the real fallback.
+   The scroll story
+   The photographic sequence is confined to its own pinned frame; page copy
+   always sits on an opaque, deliberate surface.
    ========================================================================== */
 
-.journey-canvas {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
+.scroll-journey {
+  position: relative;
+  height: 300svh;
   background: var(--burgundy-950);
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 1.1s var(--ease);
 }
 
-.cinematic .journey-canvas { opacity: 1; }
+.scroll-journey-pin {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  min-height: 34rem;
+  overflow: hidden;
+  background: var(--burgundy-950);
+  isolation: isolate;
+}
 
-/* Section 03 has its own renderer; the journey canvas steps aside there. */
-.cinematic.journey-handover .journey-canvas { opacity: 0; }
+.scroll-journey-poster,
+.scroll-journey-poster picture,
+.scroll-journey-poster img,
+.scroll-journey-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
 
-/* A lost WebGL context hands the screen back to the page until it is restored. */
-.journey-canvas.is-context-lost { opacity: 0; }
+.scroll-journey-poster img {
+  object-fit: cover;
+  filter: saturate(0.82) contrast(1.05) brightness(0.82);
+}
+
+.scroll-journey-canvas {
+  z-index: 1;
+  opacity: 0;
+  filter: saturate(0.82) contrast(1.05) brightness(0.82);
+  transition: opacity 0.8s var(--ease);
+}
+
+.scroll-journey-canvas.is-ready { opacity: 1; }
+.scroll-journey.is-static .scroll-journey-canvas { display: none; }
+.scroll-journey.is-static { height: 100svh; }
+.scroll-journey.is-static .scroll-journey-pin { position: relative; }
+
+.scroll-journey-poster::after,
+.scroll-journey-pin::before,
+.scroll-journey-pin::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+}
+
+.scroll-journey-poster::after {
+  background:
+    linear-gradient(180deg, rgba(27, 4, 12, 0.18), transparent 34%, rgba(27, 4, 12, 0.52)),
+    radial-gradient(90% 85% at 50% 45%, transparent 42%, rgba(27, 4, 12, 0.42));
+}
+
+.scroll-journey-pin::before {
+  z-index: 2;
+  background:
+    linear-gradient(180deg, rgba(27, 4, 12, 0.16), transparent 40%, rgba(27, 4, 12, 0.52)),
+    radial-gradient(90% 85% at 50% 45%, transparent 42%, rgba(27, 4, 12, 0.42));
+}
+
+.scroll-journey-pin::after {
+  z-index: 3;
+  opacity: 0.025;
+  background-image: var(--grain);
+  background-size: 140px 140px;
+  mix-blend-mode: soft-light;
+}
+
 
 .cinematic main {
   position: relative;
@@ -35,103 +87,50 @@
 
 /* --------------------------------------------------------------------- text */
 .cinematic .about,
-.cinematic .services {
-  background: linear-gradient(
-    180deg,
-    rgba(27, 4, 12, 0.94) 0%,
-    rgba(27, 4, 12, 0.62) 34%,
-    rgba(27, 4, 12, 0.72) 68%,
-    rgba(27, 4, 12, 0.96) 100%
-  );
-  color: var(--ivory);
-}
+.cinematic .why,
+.cinematic .stats { background: var(--ivory); }
 
-.cinematic .contact {
-  background: linear-gradient(180deg, rgba(27, 4, 12, 0.66) 0%, rgba(20, 3, 9, 0.94) 100%);
-}
+.cinematic .services { background: var(--sand); }
+.cinematic .contact { background: var(--burgundy-950); }
+
+.cinematic .about,
+.cinematic .services,
+.cinematic .why,
+.cinematic .stats { color: var(--ink); }
 
 .cinematic .about h2,
 .cinematic .section-head h2,
 .cinematic .services h2,
-.cinematic .why-item h3 {
-  color: var(--ivory);
-  text-shadow: 0 2px 40px rgba(0, 0, 0, 0.45);
-}
+.cinematic .why-item h3 { color: var(--ink); }
 
 .cinematic .about-copy p:not(.eyebrow),
 .cinematic .why-item p,
 .cinematic .section-head p:not(.eyebrow),
 .cinematic .section-note,
-.cinematic .about-media figcaption {
-  color: rgba(251, 246, 236, 0.72);
-}
+.cinematic .about-media figcaption { color: var(--muted); }
 
-.cinematic .about-copy .signature { color: var(--ivory); }
-
-/* Cream surfaces inside the journey still need the light cut of the gold. */
+.cinematic .about-copy .signature { color: var(--ink); }
 .cinematic .eyebrow,
 .cinematic .why-item .num,
-.cinematic .about-copy .signature span { color: var(--gold-soft); }
-
-/* The three-column blocks sit directly on the room, so they get their own
-   soft pool of shade. A radial fill fades out, so no hard rectangle shows. */
-.cinematic .why,
-.cinematic .stats {
-  border-color: rgba(251, 246, 236, 0.16);
-  background: radial-gradient(
-    115% 100% at 50% 50%,
-    rgba(27, 4, 12, 0.82) 0%,
-    rgba(27, 4, 12, 0.56) 62%,
-    rgba(27, 4, 12, 0) 100%
-  );
-}
-
-.cinematic .services-head .section-note {
-  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.7);
-}
-
-.cinematic .why-icon { color: var(--champagne-light); }
-
-.cinematic .stat-value { color: var(--champagne-light); }
-.cinematic .stat-label { color: rgba(251, 246, 236, 0.58); }
+.cinematic .about-copy .signature span { color: var(--gold-ink); }
+.cinematic .why-icon { color: var(--burgundy-700); }
+.cinematic .stat-value { color: var(--burgundy); }
+.cinematic .stat-label { color: var(--muted); }
 
 /* A soft scrim behind the long copy, so the room behind never fights the text. */
-.cinematic .about-copy,
-.cinematic .contact-copy { position: relative; }
-
-.cinematic .about-copy::before,
-.cinematic .contact-copy::before {
-  content: "";
-  position: absolute;
-  /* Stays inside the gutters, so the scrim never adds horizontal overflow. */
-  inset: -2rem -0.75rem;
-  z-index: 0;
-  pointer-events: none;
-  background: radial-gradient(
-    120% 82% at 30% 45%,
-    rgba(27, 4, 12, 0.92) 0%,
-    rgba(27, 4, 12, 0.68) 54%,
-    rgba(27, 4, 12, 0) 100%
-  );
-}
-
-@media (min-width: 881px) {
-  .cinematic .about-copy::before,
-  .cinematic .contact-copy::before { inset: -2.5rem -2.5rem -2.5rem -2rem; }
-}
-
-.cinematic .about-copy > *,
-.cinematic .contact-copy > * {
-  position: relative;
-  z-index: 1;
-}
-
 .cinematic .about-media {
   overflow: hidden;
-  background: var(--burgundy-950);
+  background: var(--sand);
 }
 
 .cinematic .about-media img { will-change: transform; }
+
+@media (min-width: 1001px) {
+  .cinematic .about-media {
+    position: sticky;
+    top: 12vh;
+  }
+}
 
 /* Cards keep their ivory face so the service copy stays at full contrast —
    including the heading, which would otherwise inherit the section's cream. */
@@ -243,7 +242,7 @@
   position: fixed;
   top: 0;
   left: 0;
-  z-index: 45;
+  z-index: 0;
   width: 560px;
   height: 560px;
   margin: -280px 0 0 -280px;
@@ -265,7 +264,16 @@
 
 /* --------------------------------------------------------------- safety net */
 @media (prefers-reduced-motion: reduce) {
-  .journey-canvas { display: none; }
   .light-follow { display: none; }
   .split-inner { transform: none !important; }
+}
+
+@media (max-width: 880px) {
+  .scroll-journey { height: 230svh; }
+  .scroll-journey-pin { min-height: 28rem; }
+}
+
+@media (max-width: 600px) {
+  .scroll-journey { height: 190svh; }
+  .scroll-journey-pin { min-height: 24rem; }
 }

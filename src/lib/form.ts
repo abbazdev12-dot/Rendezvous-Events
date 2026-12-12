@@ -36,6 +36,16 @@ export function validateEmail(value: string): string {
   return EMAIL_PATTERN.test(email) ? '' : 'Please check the email address.';
 }
 
+export function validateEventDate(value: string): string {
+  if (!value) return '';
+  const selected = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(selected.getTime())) return 'Please choose a valid event date.';
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return selected < today ? 'Please choose today or a future date.' : '';
+}
+
 /** `RV-2612-4F2A`: month-scoped, short enough to read down a phone line. */
 export function createReference(now = new Date()): string {
   const year = String(now.getFullYear()).slice(2);

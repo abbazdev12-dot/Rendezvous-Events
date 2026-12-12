@@ -2,7 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { EASE } from '../../lib/motion';
 import CssIntro from './CssIntro';
-import { detectTier, prefersReducedMotion, type Tier } from '../../intro/gating';
+import {
+  detectTier,
+  prefersDataSaver,
+  prefersReducedMotion,
+  type Tier,
+} from '../../intro/gating';
 import { INTRO_SEEN_KEY, type IntroMode } from '../../intro/constants';
 import type { IntroSceneHandle } from '../../intro/introScene';
 
@@ -17,6 +22,7 @@ export function resolveIntroMode(): IntroMode {
     /* storage blocked — fall through and play the intro */
   }
   if (prefersReducedMotion()) return 'none';
+  if (prefersDataSaver()) return 'css';
   return detectTier() === 'A' ? 'css' : 'webgl';
 }
 
@@ -105,6 +111,15 @@ function WebglIntro({ tier, onDone, onFail }: WebglProps) {
 
     let handle: IntroSceneHandle | null = null;
     let cancelled = false;
+    const fail = (error: unknown) => {
+      if (import.meta.env.DEV) console.error('[Rendezvous] Intro WebGL scene failed.', error);
+      onFailRef.current();
+    };
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      fail(new Error('The intro WebGL context was lost.'));
+    };
+    canvas.addEventListener('webglcontextlost', onContextLost);
 
     const load = () => {
       import('../../intro/introScene')
@@ -112,11 +127,11 @@ function WebglIntro({ tier, onDone, onFail }: WebglProps) {
           if (cancelled || !canvasRef.current) return;
           try {
             handle = createIntroScene(canvasRef.current, { tier });
-          } catch {
-            onFailRef.current();
+          } catch (error) {
+            fail(error);
           }
         })
-        .catch(() => onFailRef.current());
+        .catch(fail);
     };
 
     // Mount the scene only after the hero has painted, so the canvas can never
@@ -143,6 +158,7 @@ function WebglIntro({ tier, onDone, onFail }: WebglProps) {
       cancelled = true;
       window.clearTimeout(failsafe);
       cancelAnimationFrame(frame);
+      canvas.removeEventListener('webglcontextlost', onContextLost);
       timeline.kill();
       handle?.dispose();
       handle = null;

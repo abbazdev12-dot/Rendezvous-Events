@@ -1,5 +1,6 @@
 import Brand from './Brand';
 import { SOCIALS } from '../content/site';
+import { CONTACT } from '../content/contact';
 
 const LINKS = [
   { href: '#about', label: 'About' },
@@ -64,8 +65,8 @@ export default function SiteFooter() {
           </nav>
 
           <div className="footer-contact">
-            <a href="tel:+917356834138">+91 73568 34138</a>
-            <a href="mailto:rendezvousbyoltera@gmail.com">rendezvousbyoltera@gmail.com</a>
+            <a href={`tel:${CONTACT.phoneHref}`}>{CONTACT.phoneDisplay}</a>
+            <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>
             <span>Ernakulam · All Kerala</span>
           </div>
         </div>

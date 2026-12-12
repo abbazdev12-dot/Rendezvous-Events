@@ -38,6 +38,13 @@ export function readQualitySignals(): QualitySignals {
 export function resolveQuality(signals: QualitySignals): Quality {
   const { deviceMemory, hardwareConcurrency, coarsePointer, width } = signals;
 
+  if (
+    signals.saveData ||
+    (signals.effectiveType && ['slow-2g', '2g', '3g'].includes(signals.effectiveType))
+  ) {
+    return 'low';
+  }
+
   // A phone, a small window or a touch-first device is always the light tier.
   if (coarsePointer || width <= 880) return 'low';
   if (typeof deviceMemory === 'number' && deviceMemory <= 4) return 'low';

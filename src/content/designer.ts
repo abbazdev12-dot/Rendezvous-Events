@@ -3,6 +3,7 @@
    Change a label, the WhatsApp number or the guest range here and the whole
    section (scene, controls, WhatsApp message) follows.
    ========================================================================== */
+import { CONTACT } from './contact';
 
 export type EventTypeId = 'wedding' | 'corporate' | 'concert';
 export type LayoutId = 'banquet' | 'round' | 'theatre';
@@ -60,8 +61,8 @@ type DesignerConfig = {
 };
 
 export const DESIGNER: DesignerConfig = {
-  whatsapp: '917356834138',
-  whatsappDisplay: '+91 73568 34138',
+  whatsapp: CONTACT.whatsapp,
+  whatsappDisplay: CONTACT.whatsappDisplay,
 
   guests: { min: 20, max: 500, step: 5, default: 160 },
 

@@ -1,4 +1,5 @@
 import EnquiryForm from './EnquiryForm';
+import { CONTACT } from '../content/contact';
 
 export default function Contact() {
   return (
@@ -30,7 +31,7 @@ export default function Contact() {
               </svg>
               <div>
                 <span className="k">Phone</span>
-                <a href="tel:+917356834138">+91 73568 34138</a>
+                <a href={`tel:${CONTACT.phoneHref}`}>{CONTACT.phoneDisplay}</a>
               </div>
             </li>
             <li>
@@ -49,8 +50,8 @@ export default function Contact() {
               </svg>
               <div>
                 <span className="k">WhatsApp</span>
-                <a href="https://wa.me/917356834138" target="_blank" rel="noopener">
-                  +91 73568 34138
+                <a href={`https://wa.me/${CONTACT.whatsapp}`} target="_blank" rel="noopener noreferrer">
+                {CONTACT.whatsappDisplay}
                 </a>
               </div>
             </li>
@@ -70,7 +71,7 @@ export default function Contact() {
               </svg>
               <div>
                 <span className="k">Email</span>
-                <a href="mailto:rendezvousbyoltera@gmail.com">rendezvousbyoltera@gmail.com</a>
+                <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>
               </div>
             </li>
             <li>
